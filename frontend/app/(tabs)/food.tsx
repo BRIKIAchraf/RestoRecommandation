@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, ScrollView, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, FlatList, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useUserStore } from '../../store/userStore';
 import { Colors } from '../../constants/Colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { mockDishes } from '../../data/mockFood';
+import { getFoodRecommendations } from '../../services/api';
 import { DishCard } from '../../components/DishCard';
-import { Search, Filter } from 'lucide-react-native';
+import { Search } from 'lucide-react-native';
 
 const CATEGORIES = ['All', 'Healthy', 'Vegan', 'Comfort', 'Asian', 'Fast Food'];
 
@@ -13,19 +13,33 @@ export default function FoodScreen() {
   const { themeMode, currentEmotion } = useUserStore();
   const theme = Colors[themeMode];
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [dishes, setDishes] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  // Filter logic based on emotion and category
-  const filteredDishes = mockDishes.filter(dish => {
-    const categoryMatch = selectedCategory === 'All' || dish.tags.some(tag => 
-        // Simple mapping for demo purposes
-        selectedCategory === 'Healthy' ? dish.tags.includes('Healthy') :
-        selectedCategory === 'Vegan' ? dish.tags.includes('Vegan') :
-        selectedCategory === 'Comfort' ? dish.tags.includes('Comfort') || dish.tags.includes('Indulgence') :
-        true
+  useEffect(() => {
+    fetchRecommendations();
+  }, [currentEmotion]);
+
+  const fetchRecommendations = async () => {
+    setLoading(true);
+    try {
+        const data = await getFoodRecommendations(currentEmotion);
+        setDishes(data);
+    } catch (e) {
+        console.error(e);
+    } finally {
+        setLoading(false);
+    }
+  };
+
+  // Filter logic based on category (frontend side for now)
+  const filteredDishes = dishes.filter(dish => {
+    const categoryMatch = selectedCategory === 'All' || dish.tags.some((tag: string) => 
+        selectedCategory === 'Healthy' ? tag === 'Healthy' :
+        selectedCategory === 'Vegan' ? tag === 'Vegan' :
+        selectedCategory === 'Comfort' ? tag === 'Comfort' || tag === 'Indulgence' :
+        true // Simplified mapping
     );
-    
-    // Optional: Filter by emotion if one is selected, but maybe show recommended first instead of hiding others
-    // For now, let's just filter by category
     return categoryMatch;
   });
 
@@ -67,15 +81,26 @@ export default function FoodScreen() {
       </View>
 
       {/* List */}
-      <FlatList
-        data={filteredDishes}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-            <DishCard dish={item} onPress={() => {}} />
-        )}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
+      {loading ? (
+          <View style={styles.loadingContainer}>
+              <ActivityIndicator size="large" color={Colors.secondary} />
+          </View>
+      ) : (
+          <FlatList
+            data={filteredDishes}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+                <DishCard dish={item} onPress={() => {}} />
+            )}
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+                <View style={styles.emptyContainer}>
+                    <Text style={{ color: theme.text }}>No recommendations found.</Text>
+                </View>
+            }
+          />
+      )}
 
     </SafeAreaView>
   );
@@ -125,5 +150,14 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 20,
     paddingBottom: 100, // For tab bar
+  },
+  loadingContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+  },
+  emptyContainer: {
+      alignItems: 'center',
+      marginTop: 40,
   }
 });

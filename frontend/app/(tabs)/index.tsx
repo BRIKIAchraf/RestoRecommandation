@@ -6,10 +6,15 @@ import { Header } from '../../components/Header';
 import { EmotionSelector } from '../../components/EmotionSelector';
 import { SummaryCard } from '../../components/SummaryCard';
 import { Activity, Wallet, Utensils, Zap } from 'lucide-react-native';
+import { useEffect } from 'react';
 
 export default function HomeScreen() {
-  const { themeMode } = useUserStore();
+  const { themeMode, initializeUser } = useUserStore();
   const theme = Colors[themeMode];
+
+  useEffect(() => {
+      initializeUser();
+  }, []);
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
