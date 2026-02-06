@@ -1,57 +1,66 @@
 import { create } from 'zustand';
-import { logStatus, getLatestLog } from '../services/api';
+import { auth } from '../services/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type Emotion = 'calm' | 'energy' | 'love' | 'focus' | 'sadness' | null;
 type ThemeMode = 'light' | 'dark';
 
 interface UserState {
-  name: string;
+  token: string | null;
+  user: any | null;
+  isAuthenticated: boolean;
   currentEmotion: Emotion;
   themeMode: ThemeMode;
-  energyLevel: 'low' | 'medium' | 'high';
-  setEmotion: (emotion: Emotion) => Promise<void>;
-  setEnergyLevel: (level: 'low' | 'medium' | 'high') => void;
+  
+  setToken: (token: string | null) => Promise<void>;
+  setUser: (user: any) => void;
+  setEmotion: (emotion: Emotion) => void;
   setThemeMode: (mode: ThemeMode) => void;
-  initializeUser: () => Promise<void>;
+  logout: () => Promise<void>;
+  loadUser: () => Promise<void>;
 }
 
 export const useUserStore = create<UserState>((set, get) => ({
-  name: 'Alex', // Mock name
+  token: null,
+  user: null,
+  isAuthenticated: false,
   currentEmotion: null,
   themeMode: 'light',
-  energyLevel: 'medium',
-  
-  setEmotion: async (emotion) => {
-    set({ currentEmotion: emotion });
-    // Optimistic update done, now sync with backend
-    try {
-        const { energyLevel } = get();
-        await logStatus(emotion, energyLevel);
-    } catch (e) {
-        console.error("Failed to sync emotion", e);
+
+  setToken: async (token) => {
+    if (token) {
+      await AsyncStorage.setItem('userToken', token);
+    } else {
+      await AsyncStorage.removeItem('userToken');
     }
+    set({ token, isAuthenticated: !!token });
   },
 
-  setEnergyLevel: (level) => {
-    set({ energyLevel: level });
-    // Sync with backend
-    const { currentEmotion } = get();
-    logStatus(currentEmotion, level).catch(console.error);
-  },
+  setUser: (user) => set({ user }),
+
+  setEmotion: (emotion) => set({ currentEmotion: emotion }),
 
   setThemeMode: (mode) => set({ themeMode: mode }),
 
-  initializeUser: async () => {
+  logout: async () => {
+    await AsyncStorage.removeItem('userToken');
+    set({ token: null, user: null, isAuthenticated: false });
+  },
+
+  loadUser: async () => {
+    const token = await AsyncStorage.getItem('userToken');
+    if (token) {
+      set({ token, isAuthenticated: true });
       try {
-          const log = await getLatestLog();
-          if (log) {
-              set({ 
-                  currentEmotion: log.emotion as Emotion,
-                  energyLevel: log.energy_level as any || 'medium'
-              });
-          }
+        const userData = await auth.getMe();
+        set({ user: userData });
       } catch (e) {
-          console.error("Failed to initialize user", e);
+        console.error("Failed to load user profile", e);
+        // If token is invalid, maybe logout? For now just log error.
+        if (e.response?.status === 401) {
+            get().logout();
+        }
       }
+    }
   }
 }));
