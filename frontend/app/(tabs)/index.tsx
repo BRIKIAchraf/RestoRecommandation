@@ -2,26 +2,58 @@ import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useUserStore } from '../../store/userStore';
 import { Colors } from '../../constants/Colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Header } from '../../components/Header';
+import { EmotionSelector } from '../../components/EmotionSelector';
+import { SummaryCard } from '../../components/SummaryCard';
+import { Activity, Wallet, Utensils, Zap } from 'lucide-react-native';
 
 export default function HomeScreen() {
-  const { themeMode, name } = useUserStore();
+  const { themeMode } = useUserStore();
   const theme = Colors[themeMode];
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={[styles.greeting, { color: theme.text }]}>Hello, {name}</Text>
-        <Text style={[styles.subtitle, { color: theme.text }]}>How are you feeling today?</Text>
+        <Header />
         
-        {/* Placeholder for Emotion Selector */}
-        <View style={[styles.card, { backgroundColor: theme.card }]}>
-          <Text style={{ color: theme.text }}>Emotion Selector Component Here</Text>
+        <EmotionSelector />
+
+        <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Today's Overview</Text>
+            
+            <SummaryCard 
+                title="Energy Level"
+                value="Medium"
+                subtitle="Peak focused at 10 AM"
+                icon={Zap}
+                color={Colors.emotions.energy}
+            />
+            
+            <SummaryCard 
+                title="Health Score"
+                value="85/100"
+                subtitle="Hydration needed"
+                icon={Activity}
+                color={Colors.secondary}
+            />
+
+            <SummaryCard 
+                title="Daily Budget"
+                value="$45.00 left"
+                subtitle="On track"
+                icon={Wallet}
+                color={Colors.accent}
+            />
+
+            <SummaryCard 
+                title="Recommended Meal"
+                value="Avocado Salad"
+                subtitle="Perfect for Focus"
+                icon={Utensils}
+                color={Colors.purple}
+            />
         </View>
 
-        {/* Placeholder for Daily Summary */}
-        <View style={[styles.card, { backgroundColor: theme.card }]}>
-           <Text style={{ color: theme.text }}>Daily Summary Component Here</Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -32,32 +64,15 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 20,
+    paddingBottom: 100, // Space for tab bar
   },
-  greeting: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 8,
+  section: {
+    paddingHorizontal: 20,
+    marginTop: 10,
   },
-  subtitle: {
-    fontSize: 16,
-    opacity: 0.7,
-    marginBottom: 24,
-  },
-  card: {
-    padding: 20,
-    borderRadius: 24,
-    marginBottom: 16,
-    minHeight: 100,
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: "#000",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.05,
-    shadowRadius: 3.84,
-    elevation: 2,
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 15,
   }
 });
