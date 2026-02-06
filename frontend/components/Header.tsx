@@ -2,25 +2,35 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Colors } from '../constants/Colors';
 import { useUserStore } from '../store/userStore';
-import { Bell, Settings } from 'lucide-react-native';
+import { Bell, User } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
 
 export const Header = () => {
-  const { themeMode, name } = useUserStore();
+  const { themeMode, user } = useUserStore();
   const theme = Colors[themeMode];
+  const router = useRouter();
+
+  const handleProfilePress = () => {
+    router.push('/profile');
+  };
 
   return (
     <View style={styles.container}>
       <View>
         <Text style={[styles.greeting, { color: theme.text }]}>Good Morning,</Text>
-        <Text style={[styles.name, { color: theme.text }]}>{name}</Text>
+        <Text style={[styles.name, { color: theme.text }]}>{user?.full_name || 'Guest'}</Text>
       </View>
       <View style={styles.actions}>
         <TouchableOpacity style={[styles.button, { backgroundColor: theme.card }]}>
           <Bell size={20} color={theme.text} />
         </TouchableOpacity>
-        {/* Placeholder for Profile/Settings */}
-        <TouchableOpacity style={[styles.button, { backgroundColor: theme.card, marginLeft: 12 }]}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.emotions.focus }} />
+        <TouchableOpacity 
+            style={[styles.button, { backgroundColor: theme.card, marginLeft: 12 }]}
+            onPress={handleProfilePress}
+        >
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.emotions.focus, justifyContent: 'center', alignItems: 'center' }}>
+                 <User size={14} color="#FFF" />
+            </View>
         </TouchableOpacity>
       </View>
     </View>
