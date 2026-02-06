@@ -168,6 +168,10 @@ frontend:
     status_history:
         - working: true
           agent: "main"
+          comment: "Fixed missing axios and async-storage dependencies."
+
+        - working: true
+          agent: "main"
           comment: "JWT Auth with Register/Login/Me endpoints working. UI integrated."
   - task: "Health Module"
     implemented: true
