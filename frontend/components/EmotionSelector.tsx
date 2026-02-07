@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { Colors } from '../constants/Colors';
 import { useUserStore } from '../store/userStore';
 import { Smile, Zap, Heart, Brain, CloudRain } from 'lucide-react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 const emotions = [
   { id: 'calm', label: 'Calm', icon: Smile, color: Colors.emotions.calm },
@@ -33,19 +34,28 @@ export const EmotionSelector = () => {
               key={item.id}
               style={[
                 styles.emotionItem,
-                isSelected && { backgroundColor: item.color, transform: [{ scale: 1.1 }] }
+                isSelected && { transform: [{ scale: 1.1 }] }
               ]}
               onPress={() => setEmotion(item.id as any)}
             >
-              <View style={[
-                styles.iconContainer,
-                { backgroundColor: isSelected ? 'rgba(255,255,255,0.2)' : theme.card }
-              ]}>
+              <LinearGradient
+                colors={isSelected ? [item.color, item.color + '99'] : [theme.card, theme.card]}
+                style={[
+                    styles.iconContainer,
+                    isSelected && {
+                        shadowColor: item.color,
+                        shadowOffset: { width: 0, height: 4 },
+                        shadowOpacity: 0.5,
+                        shadowRadius: 8,
+                        elevation: 8
+                    }
+                ]}
+              >
                 <Icon 
                   size={24} 
                   color={isSelected ? '#FFF' : item.color} 
                 />
-              </View>
+              </LinearGradient>
               <Text style={[
                 styles.label,
                 { color: isSelected ? item.color : theme.text, fontWeight: isSelected ? '700' : '400' }
@@ -77,7 +87,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginHorizontal: 8,
     borderRadius: 20,
-    padding: 10,
+    padding: 5,
   },
   iconContainer: {
     width: 60,
@@ -86,10 +96,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
+    // Default Shadow
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.84,
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
     elevation: 2,
   },
   label: {

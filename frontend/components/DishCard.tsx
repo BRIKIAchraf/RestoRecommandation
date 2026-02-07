@@ -5,6 +5,8 @@ import { Colors } from '../constants/Colors';
 import { useUserStore } from '../store/userStore';
 import { Star, Clock, Flame } from 'lucide-react-native';
 import { Dish } from '../data/mockFood';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 
 interface DishCardProps {
   dish: Dish;
@@ -17,47 +19,47 @@ export const DishCard = ({ dish, onPress }: DishCardProps) => {
 
   return (
     <TouchableOpacity 
-      style={[styles.card, { backgroundColor: theme.card }]} 
+      style={styles.container}
       onPress={onPress}
       activeOpacity={0.9}
     >
-      <Image 
-        source={{ uri: dish.image }} 
-        style={styles.image}
-        contentFit="cover"
-        transition={1000}
-      />
-      
-      <View style={styles.content}>
-        <View style={styles.header}>
+      <View style={[styles.card, { backgroundColor: theme.card }]}>
+        <Image 
+            source={{ uri: dish.image }} 
+            style={styles.image}
+            contentFit="cover"
+            transition={1000}
+        />
+        
+        {/* Gradient Overlay on Image for text readability */}
+        <LinearGradient
+            colors={['transparent', 'rgba(0,0,0,0.8)']}
+            style={styles.imageOverlay}
+        />
+
+        <View style={styles.imageContent}>
+            <View style={styles.ratingBadge}>
+                <Star size={12} color="#FFD166" fill="#FFD166" />
+                <Text style={styles.ratingText}>{dish.rating}</Text>
+            </View>
+        </View>
+        
+        <View style={styles.content}>
             <Text style={[styles.name, { color: theme.text }]} numberOfLines={1}>{dish.name}</Text>
-            <View style={styles.rating}>
-                <Star size={14} color={Colors.accent} fill={Colors.accent} />
-                <Text style={[styles.ratingText, { color: theme.text }]}>{dish.rating}</Text>
-            </View>
-        </View>
+            <Text style={styles.restaurant}>{dish.restaurant}</Text>
 
-        <Text style={[styles.restaurant, { color: theme.text }]}>{dish.restaurant}</Text>
-
-        <View style={styles.footer}>
-            <View style={styles.infoRow}>
-                <Clock size={14} color="#94A3B8" />
-                <Text style={styles.infoText}>{dish.time}</Text>
-                
-                <View style={styles.divider} />
-                
-                <Flame size={14} color={Colors.emotions.energy} />
-                <Text style={styles.infoText}>{dish.calories} kcal</Text>
-            </View>
-            <Text style={[styles.price, { color: theme.text }]}>${dish.price}</Text>
-        </View>
-
-        <View style={styles.tags}>
-            {dish.tags.slice(0, 3).map((tag, index) => (
-                <View key={index} style={[styles.tag, { backgroundColor: theme.background }]}>
-                    <Text style={[styles.tagText, { color: theme.text }]}>{tag}</Text>
+            <View style={styles.footer}>
+                <View style={styles.infoRow}>
+                    <Clock size={14} color="#94A3B8" />
+                    <Text style={styles.infoText}>{dish.time}</Text>
+                    
+                    <View style={styles.divider} />
+                    
+                    <Flame size={14} color={Colors.emotions.energy} />
+                    <Text style={styles.infoText}>{dish.calories} kcal</Text>
                 </View>
-            ))}
+                <Text style={styles.price}>${dish.price}</Text>
+            </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -65,58 +67,67 @@ export const DishCard = ({ dish, onPress }: DishCardProps) => {
 };
 
 const styles = StyleSheet.create({
+  container: {
+      marginBottom: 20,
+      shadowColor: "#000",
+      shadowOffset: { width: 0, height: 8 },
+      shadowOpacity: 0.15,
+      shadowRadius: 12,
+      elevation: 8,
+  },
   card: {
     borderRadius: 24,
-    marginBottom: 20,
     overflow: 'hidden',
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 5,
   },
   image: {
     width: '100%',
-    height: 180,
+    height: 200,
+  },
+  imageOverlay: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: 200,
+  },
+  imageContent: {
+      position: 'absolute',
+      top: 16,
+      right: 16,
+  },
+  ratingBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: 'rgba(0,0,0,0.6)',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: 'rgba(255,255,255,0.1)'
+  },
+  ratingText: {
+      color: '#FFF',
+      fontSize: 12,
+      fontWeight: 'bold',
+      marginLeft: 4,
   },
   content: {
     padding: 16,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
   name: {
     fontSize: 18,
     fontWeight: 'bold',
-    flex: 1,
-    marginRight: 10,
-  },
-  rating: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 209, 102, 0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  ratingText: {
-    fontSize: 12,
-    fontWeight: '700',
-    marginLeft: 4,
+    marginBottom: 4,
   },
   restaurant: {
     fontSize: 14,
-    opacity: 0.7,
+    color: '#94A3B8',
     marginBottom: 12,
   },
   footer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
   },
   infoRow: {
     flexDirection: 'row',
@@ -135,24 +146,8 @@ const styles = StyleSheet.create({
     marginHorizontal: 8,
   },
   price: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: 'bold',
     color: Colors.secondary,
-  },
-  tags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  tag: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    marginRight: 8,
-    marginTop: 4,
-  },
-  tagText: {
-    fontSize: 10,
-    fontWeight: '600',
-    opacity: 0.8,
   }
 });
