@@ -76,17 +76,20 @@ class User(BaseModel):
     email: EmailStr
     full_name: str
     password_hash: str
+    role: str = "client" # "client" or "business"
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class UserCreate(BaseModel):
     email: EmailStr
     full_name: str
     password: str
+    role: str = "client"
 
 class UserResponse(BaseModel):
     id: str
     email: str
     full_name: str
+    role: str
 
 class Token(BaseModel):
     access_token: str
@@ -112,9 +115,9 @@ class Transaction(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     user_id: str
     amount: float
-    category: str # Food, Transport, Housing, etc.
+    category: str 
     description: str
-    type: str = "expense" # or "income"
+    type: str = "expense"
     date: datetime = Field(default_factory=datetime.utcnow)
 
 class TransactionCreate(BaseModel):
@@ -123,18 +126,35 @@ class TransactionCreate(BaseModel):
     description: str
     type: str = "expense"
 
+class MenuItem(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    price: float
+    description: Optional[str] = None
+    calories: int = 0
+    image: Optional[str] = None
+    tags: List[str] = [] # Vegan, Spicy, etc.
+    emotions: List[str] = [] # energy, calm, etc.
+
 class GhostKitchen(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     owner_id: str
     name: str
     cuisine_type: str
     is_active: bool = True
-    menu_items: List[dict] = [] # Simplified menu for MVP
+    menu_items: List[MenuItem] = []
 
 class GhostKitchenCreate(BaseModel):
     name: str
     cuisine_type: str
 
+class MenuItemCreate(BaseModel):
+    name: str
+    price: float
+    description: Optional[str] = None
+    calories: int
+    tags: List[str] = []
+    emotions: List[str] = []
 
 # --- ROUTES: AUTH ---
 
@@ -148,7 +168,8 @@ async def register(user: UserCreate):
     user_obj = User(
         email=user.email,
         full_name=user.full_name,
-        password_hash=hashed_password
+        password_hash=hashed_password,
+        role=user.role
     )
     await db.users.insert_one(user_obj.dict())
     
@@ -175,7 +196,6 @@ async def read_users_me(current_user: User = Depends(get_current_user)):
 
 @api_router.post("/health/log", response_model=HealthLog)
 async def create_health_log(log: HealthLogCreate, current_user: User = Depends(get_current_user)):
-    # Check if log exists for today
     today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     existing_log = await db.health_logs.find_one({
         "user_id": current_user["id"],
@@ -183,24 +203,16 @@ async def create_health_log(log: HealthLogCreate, current_user: User = Depends(g
     })
 
     if existing_log:
-        # Update existing
         update_data = {k: v for k, v in log.dict().items() if v is not None and v != 0}
         if not update_data:
              return HealthLog(**existing_log)
              
-        # Increment hydration/steps, overwrite others
         inc_data = {}
         set_data = {}
-        
-        if "hydration_ml" in update_data:
-            inc_data["hydration_ml"] = update_data["hydration_ml"]
-        if "steps" in update_data:
-            inc_data["steps"] = update_data["steps"]
-        
-        if "weight_kg" in update_data:
-            set_data["weight_kg"] = update_data["weight_kg"]
-        if "sleep_hours" in update_data:
-            set_data["sleep_hours"] = update_data["sleep_hours"]
+        if "hydration_ml" in update_data: inc_data["hydration_ml"] = update_data["hydration_ml"]
+        if "steps" in update_data: inc_data["steps"] = update_data["steps"]
+        if "weight_kg" in update_data: set_data["weight_kg"] = update_data["weight_kg"]
+        if "sleep_hours" in update_data: set_data["sleep_hours"] = update_data["sleep_hours"]
             
         update_query = {}
         if inc_data: update_query["$inc"] = inc_data
@@ -208,11 +220,9 @@ async def create_health_log(log: HealthLogCreate, current_user: User = Depends(g
         
         if update_query:
             await db.health_logs.update_one({"_id": existing_log["_id"]}, update_query)
-            
         updated_log = await db.health_logs.find_one({"_id": existing_log["_id"]})
         return HealthLog(**updated_log)
     else:
-        # Create new
         new_log = HealthLog(**log.dict(), user_id=current_user["id"])
         await db.health_logs.insert_one(new_log.dict())
         return new_log
@@ -224,9 +234,7 @@ async def get_today_health(current_user: User = Depends(get_current_user)):
         "user_id": current_user["id"],
         "date": {"$gte": today_start}
     })
-    if log:
-        return HealthLog(**log)
-    # Return empty log if none exists
+    if log: return HealthLog(**log)
     return HealthLog(user_id=current_user["id"])
 
 # --- ROUTES: BUDGET ---
@@ -241,26 +249,20 @@ async def add_transaction(tx: TransactionCreate, current_user: User = Depends(ge
 async def get_budget_summary(current_user: User = Depends(get_current_user)):
     pipeline = [
         {"$match": {"user_id": current_user["id"]}},
-        {"$group": {
-            "_id": "$type",
-            "total": {"$sum": "$amount"}
-        }}
+        {"$group": {"_id": "$type", "total": {"$sum": "$amount"}}}
     ]
     cursor = db.transactions.aggregate(pipeline)
     summary = {doc["_id"]: doc["total"] for doc in await cursor.to_list(None)}
-    
-    # Get recent transactions
     recent = await db.transactions.find({"user_id": current_user["id"]}).sort("date", -1).limit(5).to_list(None)
-    
-    return {
-        "summary": summary,
-        "recent": [Transaction(**tx) for tx in recent]
-    }
+    return {"summary": summary, "recent": [Transaction(**tx) for tx in recent]}
 
 # --- ROUTES: GHOST KITCHEN (PRO) ---
 
 @api_router.post("/kitchen/create", response_model=GhostKitchen)
 async def create_kitchen(kitchen: GhostKitchenCreate, current_user: User = Depends(get_current_user)):
+    if current_user["role"] != "business":
+        raise HTTPException(status_code=403, detail="Only business accounts can create kitchens")
+        
     new_kitchen = GhostKitchen(**kitchen.dict(), owner_id=current_user["id"])
     await db.kitchens.insert_one(new_kitchen.dict())
     return new_kitchen
@@ -270,51 +272,72 @@ async def get_my_kitchens(current_user: User = Depends(get_current_user)):
     kitchens = await db.kitchens.find({"owner_id": current_user["id"]}).to_list(None)
     return [GhostKitchen(**k) for k in kitchens]
 
-# --- EXISTING ROUTES (Public/Mock) ---
-# Keeping get_recommendations public for now, or could protect it.
-# Let's keep it public for UX flow simplicity or protect it if needed. 
-# We'll leave it public for this MVP stage to avoid breaking "try without login" if we wanted that, 
-# but usually we want login first. Let's assume login is required for everything for now.
+@api_router.post("/kitchen/{kitchen_id}/menu", response_model=GhostKitchen)
+async def add_menu_item(kitchen_id: str, item: MenuItemCreate, current_user: User = Depends(get_current_user)):
+    kitchen = await db.kitchens.find_one({"id": kitchen_id, "owner_id": current_user["id"]})
+    if not kitchen:
+        raise HTTPException(status_code=404, detail="Kitchen not found")
+    
+    new_item = MenuItem(**item.dict())
+    # Mock image if none provided
+    if not new_item.image:
+        new_item.image = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60"
+
+    await db.kitchens.update_one(
+        {"id": kitchen_id},
+        {"$push": {"menu_items": new_item.dict()}}
+    )
+    
+    updated = await db.kitchens.find_one({"id": kitchen_id})
+    return GhostKitchen(**updated)
+
+# --- RECOMMENDATIONS (HYBRID: REAL + MOCK FALLBACK) ---
 
 MOCK_DISHES = [
     {
-        "id": "1", "name": "Avocado Toast & Poached Egg", "restaurant": "Green Cafe", "price": 12.50,
+        "id": "1", "name": "Avocado Toast (Mock)", "restaurant": "Green Cafe", "price": 12.50,
         "calories": 450, "image": "https://images.unsplash.com/photo-1525351484163-7529414395d8?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60",
-        "tags": ["Healthy", "Breakfast", "Vegetarian"], "emotions": ["focus", "energy"], "rating": 4.8, "time": "15-20 min"
-    },
-    {
-        "id": "2", "name": "Spicy Miso Ramen", "restaurant": "Tokyo Noodle House", "price": 16.00,
-        "calories": 680, "image": "https://images.unsplash.com/photo-1569718212165-3a8278d5f624?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60",
-        "tags": ["Spicy", "Warm", "Comfort"], "emotions": ["sadness", "calm"], "rating": 4.9, "time": "25-35 min"
-    },
-    {
-        "id": "3", "name": "Quinoa Buddha Bowl", "restaurant": "Fresh Roots", "price": 14.00,
-        "calories": 520, "image": "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60",
-        "tags": ["Vegan", "Gluten-Free", "Organic"], "emotions": ["calm", "love"], "rating": 4.7, "time": "20-30 min"
-    },
-     {
-        "id": "4", "name": "Double Cheeseburger", "restaurant": "Burger Joint", "price": 10.50,
-        "calories": 850, "image": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60",
-        "tags": ["Meat", "Indulgence"], "emotions": ["sadness", "stress"], "rating": 4.5, "time": "15-25 min"
-    },
-    {
-        "id": "5", "name": "Salmon Poke Bowl", "restaurant": "Aloha Poke", "price": 18.00,
-        "calories": 550, "image": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60",
-        "tags": ["Seafood", "Fresh", "Protein"], "emotions": ["energy", "focus"], "rating": 4.6, "time": "10-20 min"
+        "tags": ["Healthy", "Breakfast"], "emotions": ["focus", "energy"], "rating": 4.8, "time": "15-20 min"
     }
 ]
 
 @api_router.get("/recommendations")
 async def get_recommendations(emotion: Optional[str] = None):
-    if not emotion:
-        return MOCK_DISHES
-    
-    filtered = [
-        item for item in MOCK_DISHES 
-        if emotion in item["emotions"] 
-        or (emotion == 'sadness' and ('Comfort' in item['tags'] or 'Indulgence' in item['tags']))
-        or (emotion == 'energy' and ('Protein' in item['tags'] or 'Healthy' in item['tags']))
+    # 1. Fetch real dishes from all kitchens
+    pipeline = [
+        {"$unwind": "$menu_items"},
+        {"$project": {
+            "id": "$menu_items.id",
+            "name": "$menu_items.name",
+            "restaurant": "$name",
+            "price": "$menu_items.price",
+            "calories": "$menu_items.calories",
+            "image": "$menu_items.image",
+            "tags": "$menu_items.tags",
+            "emotions": "$menu_items.emotions",
+            "rating": {"$literal": 4.5}, # Default rating for now
+            "time": {"$literal": "20-30 min"}
+        }}
     ]
+    
+    cursor = db.kitchens.aggregate(pipeline)
+    real_dishes = await cursor.to_list(100)
+    
+    # Combine with mock if real is empty (for MVP demo safety)
+    all_dishes = real_dishes if real_dishes else MOCK_DISHES
+
+    if not emotion:
+        return all_dishes
+    
+    # Filter
+    filtered = [
+        item for item in all_dishes 
+        if emotion in item.get("emotions", [])
+        or (emotion == 'sadness' and ('Comfort' in item.get('tags', []) or 'Indulgence' in item.get('tags', [])))
+        or (emotion == 'energy' and ('Protein' in item.get('tags', []) or 'Healthy' in item.get('tags', [])))
+        or (emotion == 'calm' and ('Vegan' in item.get('tags', []) or 'Healthy' in item.get('tags', [])))
+    ]
+    
     return filtered
 
 app.include_router(api_router)

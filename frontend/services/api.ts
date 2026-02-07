@@ -11,7 +11,6 @@ const api = axios.create({
   },
 });
 
-// Interceptor to add token
 api.interceptors.request.use(async (config) => {
   const token = await AsyncStorage.getItem('userToken');
   if (token) {
@@ -22,18 +21,16 @@ api.interceptors.request.use(async (config) => {
 
 export const auth = {
   login: async (email, password) => {
-    // Form data for OAuth2
     const formData = new URLSearchParams();
     formData.append('username', email);
     formData.append('password', password);
-    
     const response = await api.post('/auth/login', formData, {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
     });
     return response.data;
   },
-  register: async (email, fullName, password) => {
-    const response = await api.post('/auth/register', { email, full_name: fullName, password });
+  register: async (email, fullName, password, role = 'client') => {
+    const response = await api.post('/auth/register', { email, full_name: fullName, password, role });
     return response.data;
   },
   getMe: async () => {
@@ -43,7 +40,7 @@ export const auth = {
 };
 
 export const health = {
-  log: async (data: { hydration_ml?: number, sleep_hours?: number, weight_kg?: number, steps?: number }) => {
+  log: async (data: any) => {
     const response = await api.post('/health/log', data);
     return response.data;
   },
@@ -54,7 +51,7 @@ export const health = {
 };
 
 export const budget = {
-  addTransaction: async (data: { amount: number, category: string, description: string, type: 'income' | 'expense' }) => {
+  addTransaction: async (data: any) => {
     const response = await api.post('/budget/transaction', data);
     return response.data;
   },
@@ -71,6 +68,10 @@ export const kitchen = {
     },
     getMyKitchens: async () => {
         const response = await api.get('/kitchen/my');
+        return response.data;
+    },
+    addMenuItem: async (kitchenId: string, item: any) => {
+        const response = await api.post(`/kitchen/${kitchenId}/menu`, item);
         return response.data;
     }
 }
