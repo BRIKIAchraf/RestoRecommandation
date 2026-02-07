@@ -7,6 +7,7 @@ import { EmotionSelector } from '../../components/EmotionSelector';
 import { SummaryCard } from '../../components/SummaryCard';
 import { Activity, Wallet, Utensils, Zap } from 'lucide-react-native';
 import { useEffect } from 'react';
+import { ScreenWrapper } from '../../components/ScreenWrapper';
 
 export default function HomeScreen() {
   const { themeMode, initializeUser } = useUserStore();
@@ -17,50 +18,52 @@ export default function HomeScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Header />
-        
-        <EmotionSelector />
-
-        <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>Today's Overview</Text>
+    <ScreenWrapper>
+        <SafeAreaView style={styles.container}>
+        <ScrollView contentContainerStyle={styles.content}>
+            <Header />
             
-            <SummaryCard 
-                title="Energy Level"
-                value="Medium"
-                subtitle="Peak focused at 10 AM"
-                icon={Zap}
-                color={Colors.emotions.energy}
-            />
-            
-            <SummaryCard 
-                title="Health Score"
-                value="85/100"
-                subtitle="Hydration needed"
-                icon={Activity}
-                color={Colors.secondary}
-            />
+            <EmotionSelector />
 
-            <SummaryCard 
-                title="Daily Budget"
-                value="$45.00 left"
-                subtitle="On track"
-                icon={Wallet}
-                color={Colors.accent}
-            />
+            <View style={styles.section}>
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>Today's Overview</Text>
+                
+                <SummaryCard 
+                    title="Energy Level"
+                    value="Medium"
+                    subtitle="Peak focused at 10 AM"
+                    icon={Zap}
+                    color={Colors.emotions.energy}
+                />
+                
+                <SummaryCard 
+                    title="Health Score"
+                    value="85/100"
+                    subtitle="Hydration needed"
+                    icon={Activity}
+                    color={Colors.secondary}
+                />
 
-            <SummaryCard 
-                title="Recommended Meal"
-                value="Avocado Salad"
-                subtitle="Perfect for Focus"
-                icon={Utensils}
-                color={Colors.purple}
-            />
-        </View>
+                <SummaryCard 
+                    title="Daily Budget"
+                    value="$45.00 left"
+                    subtitle="On track"
+                    icon={Wallet}
+                    color={Colors.accent}
+                />
 
-      </ScrollView>
-    </SafeAreaView>
+                <SummaryCard 
+                    title="Recommended Meal"
+                    value="Avocado Salad"
+                    subtitle="Perfect for Focus"
+                    icon={Utensils}
+                    color={Colors.purple}
+                />
+            </View>
+
+        </ScrollView>
+        </SafeAreaView>
+    </ScreenWrapper>
   );
 }
 

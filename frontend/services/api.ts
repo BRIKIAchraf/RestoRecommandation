@@ -36,8 +36,19 @@ export const auth = {
   getMe: async () => {
     const response = await api.get('/users/me');
     return response.data;
+  },
+  updatePushToken: async (token: string) => {
+      const response = await api.post('/users/push-token', { token });
+      return response.data;
   }
 };
+
+export const chat = {
+    sendMessage: async (message: string, context?: any) => {
+        const response = await api.post('/chat', { message, context });
+        return response.data;
+    }
+}
 
 export const health = {
   log: async (data: any) => {
