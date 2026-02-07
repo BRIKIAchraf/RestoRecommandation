@@ -427,3 +427,11 @@ async def migrate_users():
         {"$set": {"role": "client"}}
     )
     return {"status": "migrated"}
+
+@api_router.patch("/users/migrate")
+async def migrate_users():
+    await db.users.update_many(
+        {"role": {"$exists": False}},
+        {"$set": {"role": "client"}}
+    )
+    return {"status": "migrated"}
