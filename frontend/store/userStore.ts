@@ -5,12 +5,21 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 type Emotion = 'calm' | 'energy' | 'love' | 'focus' | 'sadness' | null;
 type ThemeMode = 'light' | 'dark';
 
+interface CartItem {
+    id: string; // menu item id
+    name: string;
+    price: number;
+    kitchen_id: string;
+    quantity: number;
+}
+
 interface UserState {
   token: string | null;
   user: any | null;
   isAuthenticated: boolean;
   currentEmotion: Emotion;
   themeMode: ThemeMode;
+  cart: CartItem[];
   
   setToken: (token: string | null) => Promise<void>;
   setUser: (user: any) => void;
@@ -19,6 +28,10 @@ interface UserState {
   logout: () => Promise<void>;
   loadUser: () => Promise<void>;
   initializeUser: () => Promise<void>;
+  
+  addToCart: (item: any) => void;
+  removeFromCart: (itemId: string) => void;
+  clearCart: () => void;
 }
 
 export const useUserStore = create<UserState>((set, get) => ({
@@ -27,6 +40,7 @@ export const useUserStore = create<UserState>((set, get) => ({
   isAuthenticated: false,
   currentEmotion: null,
   themeMode: 'light',
+  cart: [],
 
   setToken: async (token) => {
     if (token) {
@@ -55,7 +69,7 @@ export const useUserStore = create<UserState>((set, get) => ({
 
   logout: async () => {
     await AsyncStorage.removeItem('userToken');
-    set({ token: null, user: null, isAuthenticated: false });
+    set({ token: null, user: null, isAuthenticated: false, cart: [] });
   },
 
   loadUser: async () => {
@@ -67,7 +81,6 @@ export const useUserStore = create<UserState>((set, get) => ({
         set({ user: userData });
       } catch (e) {
         console.error("Failed to load user profile", e);
-        // If token is invalid, maybe logout? For now just log error.
         if ((e as any).response?.status === 401) {
             get().logout();
         }
@@ -92,5 +105,40 @@ export const useUserStore = create<UserState>((set, get) => ({
               console.log("Could not fetch today's log");
           }
       }
-  }
+  },
+
+  addToCart: (item) => {
+      set((state) => {
+          // Simple logic: Only allow items from same kitchen for MVP or clear cart if different
+          if (state.cart.length > 0 && state.cart[0].kitchen_id !== item.restaurant_id) {
+             // For now just alert logic would be in UI, here we just append or replace?
+             // Let's replace for simplicity if kitchen differs, or maybe just append and let UI handle splitting
+             // Actually let's just append and assume UI handles "One order per kitchen" logic
+          }
+          
+          const existing = state.cart.find(i => i.id === item.id);
+          if (existing) {
+              return {
+                  cart: state.cart.map(i => i.id === item.id ? { ...i, quantity: i.quantity + 1 } : i)
+              };
+          }
+          return {
+              cart: [...state.cart, { 
+                  id: item.id, 
+                  name: item.name, 
+                  price: item.price, 
+                  kitchen_id: item.restaurant_id, 
+                  quantity: 1 
+                }]
+          };
+      });
+  },
+
+  removeFromCart: (itemId) => {
+      set((state) => ({
+          cart: state.cart.filter(i => i.id !== itemId)
+      }));
+  },
+
+  clearCart: () => set({ cart: [] })
 }));

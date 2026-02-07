@@ -76,6 +76,25 @@ export const kitchen = {
     }
 }
 
+export const orders = {
+    create: async (data: { kitchen_id: string, items: any[] }) => {
+        const response = await api.post('/orders', data);
+        return response.data;
+    },
+    getMyOrders: async () => {
+        const response = await api.get('/orders/my');
+        return response.data;
+    },
+    getBusinessOrders: async () => {
+        const response = await api.get('/orders/business');
+        return response.data;
+    },
+    updateStatus: async (orderId: string, status: string) => {
+        const response = await api.patch(`/orders/${orderId}/status`, { status });
+        return response.data;
+    }
+}
+
 export const getFoodRecommendations = async (emotion: string | null) => {
   try {
     const params = emotion ? { emotion } : {};

@@ -156,6 +156,29 @@ class MenuItemCreate(BaseModel):
     tags: List[str] = []
     emotions: List[str] = []
 
+class OrderItem(BaseModel):
+    menu_item_id: str
+    name: str
+    price: float
+    quantity: int
+
+class Order(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    kitchen_id: str # Ideally we group by kitchen, for MVP single kitchen order or separate orders
+    items: List[OrderItem]
+    total_amount: float
+    status: str = "pending" # pending, confirmed, cooking, ready, delivered
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+class OrderCreate(BaseModel):
+    kitchen_id: str
+    items: List[OrderItem]
+
+class OrderStatusUpdate(BaseModel):
+    status: str
+
+
 # --- ROUTES: AUTH ---
 
 @api_router.post("/auth/register", response_model=Token)
@@ -279,7 +302,6 @@ async def add_menu_item(kitchen_id: str, item: MenuItemCreate, current_user: Use
         raise HTTPException(status_code=404, detail="Kitchen not found")
     
     new_item = MenuItem(**item.dict())
-    # Mock image if none provided
     if not new_item.image:
         new_item.image = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?ixlib=rb-1.2.1&auto=format&fit=crop&w=800&q=60"
 
@@ -291,7 +313,55 @@ async def add_menu_item(kitchen_id: str, item: MenuItemCreate, current_user: Use
     updated = await db.kitchens.find_one({"id": kitchen_id})
     return GhostKitchen(**updated)
 
-# --- RECOMMENDATIONS (HYBRID: REAL + MOCK FALLBACK) ---
+# --- ROUTES: ORDERS (New) ---
+
+@api_router.post("/orders", response_model=Order)
+async def create_order(order: OrderCreate, current_user: User = Depends(get_current_user)):
+    total = sum(item.price * item.quantity for item in order.items)
+    new_order = Order(
+        customer_id=current_user["id"],
+        kitchen_id=order.kitchen_id,
+        items=order.items,
+        total_amount=total
+    )
+    await db.orders.insert_one(new_order.dict())
+    return new_order
+
+@api_router.get("/orders/my", response_model=List[Order])
+async def get_my_orders(current_user: User = Depends(get_current_user)):
+    # Orders placed by client
+    orders = await db.orders.find({"customer_id": current_user["id"]}).sort("created_at", -1).to_list(100)
+    return [Order(**o) for o in orders]
+
+@api_router.get("/orders/business", response_model=List[Order])
+async def get_business_orders(current_user: User = Depends(get_current_user)):
+    if current_user["role"] != "business":
+         raise HTTPException(status_code=403, detail="Access denied")
+    
+    # Get all kitchens owned by user
+    kitchens = await db.kitchens.find({"owner_id": current_user["id"]}).to_list(None)
+    kitchen_ids = [k["id"] for k in kitchens]
+    
+    orders = await db.orders.find({"kitchen_id": {"$in": kitchen_ids}}).sort("created_at", -1).to_list(100)
+    return [Order(**o) for o in orders]
+
+@api_router.patch("/orders/{order_id}/status", response_model=Order)
+async def update_order_status(order_id: str, status_update: OrderStatusUpdate, current_user: User = Depends(get_current_user)):
+    order = await db.orders.find_one({"id": order_id})
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+    
+    # Verify ownership of kitchen associated with order
+    kitchen = await db.kitchens.find_one({"id": order["kitchen_id"], "owner_id": current_user["id"]})
+    if not kitchen:
+        raise HTTPException(status_code=403, detail="Not authorized to manage this order")
+        
+    await db.orders.update_one({"id": order_id}, {"$set": {"status": status_update.status}})
+    updated = await db.orders.find_one({"id": order_id})
+    return Order(**updated)
+
+
+# --- RECOMMENDATIONS ---
 
 MOCK_DISHES = [
     {
@@ -303,19 +373,19 @@ MOCK_DISHES = [
 
 @api_router.get("/recommendations")
 async def get_recommendations(emotion: Optional[str] = None):
-    # 1. Fetch real dishes from all kitchens
     pipeline = [
         {"$unwind": "$menu_items"},
         {"$project": {
             "id": "$menu_items.id",
             "name": "$menu_items.name",
             "restaurant": "$name",
+            "restaurant_id": "$id", # Added for ordering linkage
             "price": "$menu_items.price",
             "calories": "$menu_items.calories",
             "image": "$menu_items.image",
             "tags": "$menu_items.tags",
             "emotions": "$menu_items.emotions",
-            "rating": {"$literal": 4.5}, # Default rating for now
+            "rating": {"$literal": 4.5},
             "time": {"$literal": "20-30 min"}
         }}
     ]
@@ -323,13 +393,11 @@ async def get_recommendations(emotion: Optional[str] = None):
     cursor = db.kitchens.aggregate(pipeline)
     real_dishes = await cursor.to_list(100)
     
-    # Combine with mock if real is empty (for MVP demo safety)
     all_dishes = real_dishes if real_dishes else MOCK_DISHES
 
     if not emotion:
         return all_dishes
     
-    # Filter
     filtered = [
         item for item in all_dishes 
         if emotion in item.get("emotions", [])
