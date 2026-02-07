@@ -415,6 +415,14 @@ async def get_recommendations(emotion: Optional[str] = None):
         or (emotion == 'calm' and ('Vegan' in item.get('tags', []) or 'Healthy' in item.get('tags', [])))
     ]
 
+@api_router.patch("/users/migrate")
+async def migrate_users():
+    await db.users.update_many(
+        {"role": {"$exists": False}},
+        {"$set": {"role": "client"}}
+    )
+    return {"status": "migrated"}
+
 app.include_router(api_router)
 app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 logging.basicConfig(level=logging.INFO)
