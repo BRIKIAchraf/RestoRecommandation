@@ -1,9 +1,8 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { Colors } from '../constants/Colors';
-import { useUserStore } from '../store/userStore';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { LucideIcon } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 
 interface SummaryCardProps {
   title: string;
@@ -15,47 +14,45 @@ interface SummaryCardProps {
 }
 
 export const SummaryCard = ({ title, value, subtitle, icon: Icon, color, onPress }: SummaryCardProps) => {
-  const { themeMode } = useUserStore();
-  const theme = Colors[themeMode];
+  
+  const handlePress = () => {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (onPress) onPress();
+  };
 
   return (
     <TouchableOpacity 
-      style={styles.cardContainer}
-      onPress={onPress}
-      activeOpacity={0.9}
+      style={styles.container}
+      onPress={handlePress}
+      activeOpacity={0.8}
     >
-      <LinearGradient
-          colors={themeMode === 'dark' ? ['#1E293B', '#0F172A'] : ['#FFFFFF', '#F1F5F9']}
-          style={styles.cardGradient}
-      >
-          <View style={[styles.iconContainer, { backgroundColor: `${color}20` }]}>
-            <Icon size={24} color={color} />
+      <BlurView intensity={40} tint="dark" style={styles.glass}>
+          <View style={[styles.iconContainer, { backgroundColor: color }]}>
+            <Icon size={24} color="#FFF" />
           </View>
           <View style={styles.content}>
-            <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-            <Text style={[styles.value, { color: theme.text }]}>{value}</Text>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.value}>{value}</Text>
             {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
           </View>
-      </LinearGradient>
+      </BlurView>
     </TouchableOpacity>
   );
 };
 
 const styles = StyleSheet.create({
-  cardContainer: {
+  container: {
     marginBottom: 12,
-    borderRadius: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 3,
+    borderRadius: 24,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
-  cardGradient: {
+  glass: {
     flexDirection: 'row',
     padding: 16,
-    borderRadius: 20,
     alignItems: 'center',
+    backgroundColor: 'rgba(20, 30, 48, 0.4)', // Fallback / Base tint
   },
   iconContainer: {
     width: 48,
@@ -64,22 +61,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
   },
   content: {
     flex: 1,
   },
   title: {
     fontSize: 14,
-    opacity: 0.7,
+    color: 'rgba(255,255,255,0.7)',
     marginBottom: 4,
   },
   value: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '700',
+    color: '#FFF',
   },
   subtitle: {
     fontSize: 12,
     color: '#3ED598',
     marginTop: 2,
+    fontWeight: '600'
   }
 });

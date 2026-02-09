@@ -4,22 +4,27 @@ import { Colors } from '../constants/Colors';
 import { useUserStore } from '../store/userStore';
 import { Smile, Zap, Heart, Brain, CloudRain } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 
 const emotions = [
-  { id: 'calm', label: 'Calm', icon: Smile, color: Colors.emotions.calm },
-  { id: 'energy', label: 'Energy', icon: Zap, color: Colors.emotions.energy },
-  { id: 'love', label: 'Love', icon: Heart, color: Colors.emotions.love },
-  { id: 'focus', label: 'Focus', icon: Brain, color: Colors.emotions.focus },
-  { id: 'sadness', label: 'Sadness', icon: CloudRain, color: Colors.emotions.sadness },
+  { id: 'calm', label: 'Calm', icon: Smile, color: '#4D96FF' },
+  { id: 'energy', label: 'Energy', icon: Zap, color: '#FFD166' },
+  { id: 'love', label: 'Love', icon: Heart, color: '#FF4D6D' },
+  { id: 'focus', label: 'Focus', icon: Brain, color: '#7B61FF' },
+  { id: 'sadness', label: 'Sadness', icon: CloudRain, color: '#A0A4AB' },
 ];
 
 export const EmotionSelector = () => {
-  const { currentEmotion, setEmotion, themeMode } = useUserStore();
-  const theme = Colors[themeMode];
+  const { currentEmotion, setEmotion } = useUserStore();
+
+  const handleSelect = (id: string) => {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setEmotion(id as any);
+  };
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.title, { color: theme.text }]}>How are you feeling?</Text>
+      <Text style={styles.title}>How are you feeling?</Text>
       <ScrollView 
         horizontal 
         showsHorizontalScrollIndicator={false}
@@ -36,18 +41,18 @@ export const EmotionSelector = () => {
                 styles.emotionItem,
                 isSelected && { transform: [{ scale: 1.1 }] }
               ]}
-              onPress={() => setEmotion(item.id as any)}
+              onPress={() => handleSelect(item.id)}
             >
               <LinearGradient
-                colors={isSelected ? [item.color, item.color + '99'] : [theme.card, theme.card]}
+                colors={isSelected ? [item.color, item.color] : ['rgba(255,255,255,0.1)', 'rgba(255,255,255,0.05)']}
                 style={[
                     styles.iconContainer,
                     isSelected && {
                         shadowColor: item.color,
-                        shadowOffset: { width: 0, height: 4 },
+                        shadowOffset: { width: 0, height: 8 },
                         shadowOpacity: 0.5,
-                        shadowRadius: 8,
-                        elevation: 8
+                        shadowRadius: 12,
+                        elevation: 10
                     }
                 ]}
               >
@@ -58,7 +63,7 @@ export const EmotionSelector = () => {
               </LinearGradient>
               <Text style={[
                 styles.label,
-                { color: isSelected ? item.color : theme.text, fontWeight: isSelected ? '700' : '400' }
+                { color: isSelected ? '#FFF' : 'rgba(255,255,255,0.6)', fontWeight: isSelected ? '700' : '400' }
               ]}>
                 {item.label}
               </Text>
@@ -75,9 +80,10 @@ const styles = StyleSheet.create({
     marginVertical: 20,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '600',
-    marginBottom: 15,
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#FFF',
+    marginBottom: 16,
     paddingHorizontal: 20,
   },
   scrollContent: {
@@ -85,23 +91,17 @@ const styles = StyleSheet.create({
   },
   emotionItem: {
     alignItems: 'center',
-    marginHorizontal: 8,
-    borderRadius: 20,
-    padding: 5,
+    marginHorizontal: 10,
   },
   iconContainer: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 8,
-    // Default Shadow
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
   },
   label: {
     fontSize: 12,
